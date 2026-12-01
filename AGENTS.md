@@ -1,0 +1,74 @@
+# AGENTS.md
+
+Guia para agentes de IA e pessoas que trabalham neste repositório.
+
+## O que é o projeto
+
+Este repositório é o **TabNews**: um lugar na internet para quem trabalha com tecnologia e precisa consumir conteúdos com valor concreto.
+
+## Stack
+
+- **Next.js** com **App Router** (pasta `app/`). Sem `pages/`.
+- **React** e **React DOM**.
+- **JavaScript** (arquivos `.js`), sem TypeScript.
+- **CSS global** em `app/globals.css`.
+- **react-confetti** para animação de confete.
+- Gerenciador de pacotes: **npm**. O `package-lock.json` é a fonte da verdade das versões instaladas.
+
+## Estrutura de arquivos
+
+```
+.
+├── AGENTS.md          # Este arquivo
+├── package.json       # Dependências e scripts npm
+├── package-lock.json  # Versões travadas das dependências
+├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env*
+└── app/
+    ├── layout.js      # Layout raiz: <html lang="pt-BR">, metadata (title/description), importa globals.css
+    ├── globals.css    # Estilos globais
+    ├── page.js        # Rota "/" (Server Component)
+    └── Confetti.js    # Client Component que renderiza o react-confetti em tela cheia
+```
+
+## Como cada parte funciona
+
+### `app/page.js`
+
+- Server Component da rota `/`. Mostra a mensagem do TabNews, o total de conteúdos publicados e um link para o site oficial (`https://www.tabnews.com.br`), e renderiza o `<Confetti />`.
+- `export const dynamic = "force-dynamic"` faz a rota ser renderizada no servidor a cada requisição, para o total de conteúdos ser sempre o atual.
+- `getTotalContents()` consulta a API pública do TabNews com `cache: "no-store"`. Se a API falhar, retorna `null` e a página mostra "Indisponível" no lugar do número.
+
+### `app/Confetti.js`
+
+- Client Component (`"use client"`), porque usa `window` e desenha em `<canvas>`.
+- Acompanha o tamanho da janela (evento `resize`) e retorna `null` até conhecê-lo.
+- `recycle={false}`: o confete cai uma vez por carregamento. O canvas usa `position: fixed` e `pointerEvents: "none"`, então não bloqueia cliques.
+
+### `app/layout.js`
+
+- Define `lang="pt-BR"`, a `metadata` e importa `globals.css`.
+
+## API pública do TabNews
+
+- Base: `https://www.tabnews.com.br/api/v1`.
+- Listagem de conteúdos: `GET /contents?strategy=new&page=<n>&per_page=<n>`.
+- O **total de conteúdos** não vem no corpo da resposta. Vem no header HTTP **`x-pagination-total-rows`**. Para obter só o total, use `per_page=1` e leia o header.
+- A paginação também é informada no header `link` (`rel="first"`, `"next"`, `"last"`).
+
+## Comandos
+
+| Comando | O que faz |
+| --- | --- |
+| `npm install` | Instala as dependências |
+| `npm run dev` | Servidor de desenvolvimento (porta 3000 por padrão) |
+| `npm run build` | Build de produção |
+| `npm run start` | Sobe o build de produção (porta 3000 por padrão; use `-- -p <porta>` para trocar) |
+
+## Convenções
+
+- **Server x Client:** componentes são Server Components por padrão. `"use client"` só onde o código precisa do navegador (`window`, eventos, canvas, estado de interação).
+- **Dados que precisam estar sempre atualizados:** buscar no servidor com `cache: "no-store"` e marcar a rota como dinâmica.
+- **Falhas de API externa:** tratar o erro e mostrar um fallback, sem derrubar a página.
+- **Idioma:** todo texto visível ao usuário é em português do Brasil.
+- **Escrita:** não usar travessão (em dash) em código, textos, comentários ou documentação. Usar ponto, vírgula, dois-pontos, parênteses ou hífen simples.
+- **Este arquivo:** ao mudar estrutura, comportamento, convenções ou comandos, atualizar o `AGENTS.md` na mesma alteração. Não registrar aqui informações temporárias (versões exatas, números vindos da API, datas, tarefas em andamento, estado provisório do projeto).
