@@ -20,6 +20,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ```
 .
 ├── AGENTS.md          # Este arquivo
+├── CLAUDE.md          # Importa o AGENTS.md (@AGENTS.md) para o Claude Code
 ├── README.md          # Apresentação do projeto e como rodar
 ├── package.json       # Dependências e scripts npm
 ├── package-lock.json  # Versões travadas das dependências
