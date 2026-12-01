@@ -1,13 +1,18 @@
+import { Suspense } from "react";
 import Confetti from "./Confetti";
 
 export const dynamic = "force-dynamic";
 
 const TABNEWS_URL = "https://www.tabnews.com.br";
 const CONTENTS_API_URL = `${TABNEWS_URL}/api/v1/contents?strategy=new&page=1&per_page=1`;
+const API_TIMEOUT_MS = 3000;
 
 async function getTotalContents() {
   try {
-    const response = await fetch(CONTENTS_API_URL, { cache: "no-store" });
+    const response = await fetch(CONTENTS_API_URL, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
     if (!response.ok) return null;
 
     const total = Number(response.headers.get("x-pagination-total-rows"));
@@ -17,9 +22,15 @@ async function getTotalContents() {
   }
 }
 
-export default async function Home() {
+async function TotalContents() {
   const totalContents = await getTotalContents();
 
+  return totalContents === null
+    ? "Indisponível"
+    : totalContents.toLocaleString("pt-BR");
+}
+
+export default function Home() {
   return (
     <main className="page">
       <Confetti />
@@ -34,9 +45,9 @@ export default async function Home() {
 
       <div className="stats">
         <strong className="stats-number">
-          {totalContents === null
-            ? "Indisponível"
-            : totalContents.toLocaleString("pt-BR")}
+          <Suspense fallback="...">
+            <TotalContents />
+          </Suspense>
         </strong>
         <span className="stats-label">conteúdos publicados no TabNews</span>
       </div>

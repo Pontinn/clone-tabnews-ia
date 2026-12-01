@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import ReactConfetti from "react-confetti";
+import { startTransition, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+
+// Decorativo: fica fora do bundle inicial e carrega depois da hidratação.
+const ReactConfetti = dynamic(() => import("react-confetti"), { ssr: false });
 
 export default function Confetti() {
   const [size, setSize] = useState(null);
 
   useEffect(() => {
     function updateSize() {
-      setSize({ width: window.innerWidth, height: window.innerHeight });
+      startTransition(() => {
+        setSize({ width: window.innerWidth, height: window.innerHeight });
+      });
     }
 
     updateSize();
