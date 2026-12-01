@@ -24,7 +24,11 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── README.md          # Apresentação do projeto e como rodar
 ├── package.json       # Dependências e scripts npm
 ├── package-lock.json  # Versões travadas das dependências
+├── next.config.js     # Config do Next.js (experimental.inlineCss: CSS inline no <head>)
 ├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env*
+├── skills-lock.json   # Skills instaladas no projeto (origem e commit)
+├── .agents/skills/    # Skills do projeto (ver seção "Skills do projeto")
+├── .claude/skills/    # As mesmas skills, no caminho lido pelo Claude Code
 └── app/
     ├── layout.js      # Layout raiz: <html lang="pt-BR">, metadata (title/description), importa globals.css
     ├── globals.css    # Estilos globais
@@ -32,18 +36,30 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
     └── Confetti.js    # Client Component que renderiza o react-confetti em tela cheia
 ```
 
+## Skills do projeto
+
+Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou `.claude/skills/`) cobre o assunto e siga as regras dela. A lista instalada fica em `skills-lock.json`.
+
+- **`vercel-react-best-practices`**: regras de performance para React e Next.js. **Obrigatória** ao escrever ou revisar componentes, páginas, busca de dados, tamanho de bundle ou qualquer otimização de performance. O índice das regras está no `SKILL.md` e cada regra tem um arquivo em `rules/`.
+
 ## Como cada parte funciona
 
 ### `app/page.js`
 
 - Server Component da rota `/`. Mostra a mensagem do TabNews, o total de conteúdos publicados e um link para o site oficial (`https://www.tabnews.com.br`), e renderiza o `<Confetti />`.
 - `export const dynamic = "force-dynamic"` faz a rota ser renderizada no servidor a cada requisição, para o total de conteúdos ser sempre o atual.
-- `getTotalContents()` consulta a API pública do TabNews com `cache: "no-store"`. Se a API falhar, retorna `null` e a página mostra "Indisponível" no lugar do número.
+- `getTotalContents()` consulta a API pública do TabNews com `cache: "no-store"` e timeout (`AbortSignal.timeout`). Se a API falhar ou estourar o tempo, retorna `null` e a página mostra "Indisponível" no lugar do número.
+- O número é renderizado pelo componente `TotalContents` dentro de um `<Suspense>`: o resto da página é enviado na hora (streaming) e o número chega quando a API responder. O fallback fica dentro do mesmo `.stats-number` para não causar layout shift.
+
+### `next.config.js`
+
+- `experimental.inlineCss: true`: o CSS global é pequeno, então vai inline no `<head>` em vez de um `<link>` bloqueante. Só tem efeito no build de produção. Se o CSS crescer muito, reavaliar.
 
 ### `app/Confetti.js`
 
 - Client Component (`"use client"`), porque usa `window` e desenha em `<canvas>`.
-- Acompanha o tamanho da janela (evento `resize`) e retorna `null` até conhecê-lo.
+- O `react-confetti` é carregado com `next/dynamic` e `ssr: false`: como é decorativo, fica fora do bundle inicial e baixa depois da hidratação.
+- Acompanha o tamanho da janela (evento `resize`, com `startTransition` por ser atualização não urgente) e retorna `null` até conhecê-lo.
 - `recycle={false}`: o confete cai uma vez por carregamento. O canvas usa `position: fixed` e `pointerEvents: "none"`, então não bloqueia cliques.
 
 ### `app/layout.js`
