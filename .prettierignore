@@ -1,0 +1,7 @@
+# Arquivos gerados por ferramentas
+package-lock.json
+skills-lock.json
+
+# Skills de terceiros instaladas no projeto
+.agents/
+.claude/

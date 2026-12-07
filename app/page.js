@@ -39,8 +39,8 @@ export default function Home() {
 
       <p className="message">
         Estamos neste exato momento construindo o TabNews, um lugar na internet
-        para quem trabalha com tecnologia e precisa consumir conteúdos com
-        valor concreto.
+        para quem trabalha com tecnologia e precisa consumir conteúdos com valor
+        concreto.
       </p>
 
       <div className="stats">

@@ -13,6 +13,8 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 - **JavaScript** (arquivos `.js`), sem TypeScript.
 - **CSS global** em `app/globals.css`.
 - **react-confetti** para animação de confete.
+- **ESLint** (flat config) com `eslint-config-next/core-web-vitals`, rodado pela CLI do ESLint.
+- **Prettier** para formatação, com a configuração padrão (sem opções customizadas).
 - Gerenciador de pacotes: **npm**. O `package-lock.json` é a fonte da verdade das versões instaladas.
 
 ## Estrutura de arquivos
@@ -25,6 +27,10 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── package.json       # Dependências e scripts npm
 ├── package-lock.json  # Versões travadas das dependências
 ├── next.config.js     # Config do Next.js (experimental.inlineCss: CSS inline no <head>)
+├── eslint.config.mjs  # Config do ESLint (flat config, regras do Next.js + eslint-config-prettier)
+├── .prettierrc.json   # Config do Prettier (vazia: usa os padrões)
+├── .prettierignore    # Arquivos que o Prettier não formata
+├── .gitattributes     # Força fim de linha LF
 ├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env*
 ├── skills-lock.json   # Skills instaladas no projeto (origem e commit)
 ├── .agents/skills/    # Skills do projeto (ver seção "Skills do projeto")
@@ -55,6 +61,21 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 
 - `experimental.inlineCss: true`: o CSS global é pequeno, então vai inline no `<head>` em vez de um `<link>` bloqueante. Só tem efeito no build de produção. Se o CSS crescer muito, reavaliar.
 
+### `eslint.config.mjs`
+
+- Segue a documentação oficial do Next.js: espalha o `eslint-config-next/core-web-vitals` (regras do Next, React e React Hooks, com as que afetam Core Web Vitals como erro) e repete os ignores padrão (`.next/**`, `out/**`, `build/**`, `next-env.d.ts`) com `globalIgnores`.
+- Inclui o `eslint-config-prettier/flat` logo depois das regras do Next, como recomenda a documentação do Next: desliga as regras de formatação do ESLint que conflitariam com o Prettier. O ESLint cuida da qualidade do código; o Prettier, da formatação.
+- Desde o Next.js 16 o `next lint` não existe mais: o lint roda direto pela CLI do ESLint (`npm run lint`).
+- O `eslint-config-next` deve ficar na mesma versão do `next`. Ao atualizar um, atualizar o outro.
+- Com ESLint 10, o npm mostra avisos `ERESOLVE overriding peer dependency` na instalação: alguns plugins incluídos ainda não declaram o ESLint 10 como peer. É esperado e está descrito na documentação do Next.
+
+### Prettier (`.prettierrc.json`, `.prettierignore`, `.gitattributes`)
+
+- O `.prettierrc.json` é vazio de propósito: vale o padrão do Prettier (aspas duplas, ponto e vírgula, 80 colunas, fim de linha LF). Ele existe para editores e ferramentas saberem que o projeto usa Prettier.
+- O Prettier já ignora o que está no `.gitignore` (`node_modules/`, `.next/` etc.). O `.prettierignore` acrescenta arquivos gerados por ferramentas (`package-lock.json`, `skills-lock.json`) e as skills de terceiros (`.agents/`, `.claude/`), que não devem ser reformatadas.
+- O `prettier` fica com versão exata no `package.json` (recomendação do Prettier: versões novas podem mudar a formatação).
+- O `.gitattributes` força LF no repositório e na cópia de trabalho. Sem ele, o Git no Windows com `core.autocrlf` ligado troca para CRLF e o `npm run format:check` falha.
+
 ### `app/Confetti.js`
 
 - Client Component (`"use client"`), porque usa `window` e desenha em `<canvas>`.
@@ -75,12 +96,15 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 
 ## Comandos
 
-| Comando | O que faz |
-| --- | --- |
-| `npm install` | Instala as dependências |
-| `npm run dev` | Servidor de desenvolvimento (porta 3000 por padrão) |
-| `npm run build` | Build de produção |
-| `npm run start` | Sobe o build de produção (porta 3000 por padrão; use `-- -p <porta>` para trocar) |
+| Comando                | O que faz                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| `npm install`          | Instala as dependências                                                                   |
+| `npm run dev`          | Servidor de desenvolvimento (porta 3000 por padrão)                                       |
+| `npm run build`        | Build de produção                                                                         |
+| `npm run start`        | Sobe o build de produção (porta 3000 por padrão; use `-- -p <porta>` para trocar)         |
+| `npm run lint`         | Roda o ESLint em todo o projeto                                                           |
+| `npm run format`       | Formata todos os arquivos com o Prettier                                                  |
+| `npm run format:check` | Só confere a formatação, sem alterar nada (falha se algum arquivo estiver fora do padrão) |
 
 ## Convenções
 

@@ -1,0 +1,3 @@
+# Mantém LF no repositório e na cópia de trabalho (padrão do Prettier),
+# mesmo com core.autocrlf ligado no Windows.
+* text=auto eol=lf
