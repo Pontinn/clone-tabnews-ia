@@ -23,11 +23,13 @@ export default function Confetti() {
 
   if (!size) return null;
 
+  const [pieces] = useState(400);
+
   return (
     <ReactConfetti
       width={size.width}
       height={size.height}
-      numberOfPieces={400}
+      numberOfPieces={pieces}
       recycle={false}
       style={{ position: "fixed", inset: 0, pointerEvents: "none" }}
     />
