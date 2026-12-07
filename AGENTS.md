@@ -15,6 +15,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 - **react-confetti** para animação de confete.
 - **ESLint** (flat config) com `eslint-config-next/core-web-vitals`, rodado pela CLI do ESLint.
 - **Prettier** para formatação, com a configuração padrão (sem opções customizadas).
+- **Husky** + **lint-staged**: hook de pre-commit que roda o ESLint e o Prettier nos arquivos staged.
 - Gerenciador de pacotes: **npm**. O `package-lock.json` é a fonte da verdade das versões instaladas.
 
 ## Estrutura de arquivos
@@ -31,6 +32,9 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── .prettierrc.json   # Config do Prettier (vazia: usa os padrões)
 ├── .prettierignore    # Arquivos que o Prettier não formata
 ├── .gitattributes     # Força fim de linha LF
+├── .lintstagedrc.js   # Config do lint-staged (ESLint e Prettier nos arquivos staged)
+├── .husky/
+│   └── pre-commit     # Hook do Git: roda o lint-staged antes de cada commit
 ├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env*
 ├── skills-lock.json   # Skills instaladas no projeto (origem e commit)
 ├── .agents/skills/    # Skills do projeto (ver seção "Skills do projeto")
@@ -76,6 +80,16 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 - O `prettier` fica com versão exata no `package.json` (recomendação do Prettier: versões novas podem mudar a formatação).
 - O `.gitattributes` força LF no repositório e na cópia de trabalho. Sem ele, o Git no Windows com `core.autocrlf` ligado troca para CRLF e o `npm run format:check` falha.
 
+### Hook de pre-commit (`.husky/`, `.lintstagedrc.js`)
+
+- O script `prepare` (`"prepare": "husky"`) roda sozinho no `npm install` e aponta o `core.hooksPath` do Git para `.husky/_`. A pasta `.husky/_` é gerada pelo Husky e já vem com o próprio `.gitignore`: não versionar.
+- O `.husky/pre-commit` só chama `npx lint-staged`, que roda as tarefas apenas nos arquivos staged:
+  - JS (`*.{js,jsx,mjs,cjs}`): `eslint --fix` (no formato da documentação do Next.js) e, se passar, `prettier --write`.
+  - Demais arquivos: `prettier --ignore-unknown --write` (tipos que o Prettier não conhece são ignorados).
+- Os dois globs não se sobrepõem de propósito: a documentação do lint-staged avisa que globs sobrepostos com tarefas que editam arquivos causam _race condition_.
+- O que o ESLint e o Prettier corrigem sozinhos entra no commit. Erro de lint que o `--fix` não resolve, ou arquivo que o Prettier não consegue ler (erro de sintaxe), aborta o commit. Arquivos no `.prettierignore` continuam ignorados.
+- Pular o hook numa emergência: `git commit -n` (ou `--no-verify`). Para não instalar os hooks (CI, Docker), defina `HUSKY=0`.
+
 ### `app/Confetti.js`
 
 - Client Component (`"use client"`), porque usa `window` e desenha em `<canvas>`.
@@ -104,6 +118,7 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 | `npm run start`        | Sobe o build de produção (porta 3000 por padrão; use `-- -p <porta>` para trocar)         |
 | `npm run lint`         | Roda o ESLint em todo o projeto                                                           |
 | `npm run format`       | Formata todos os arquivos com o Prettier                                                  |
+| `npm run prepare`      | Instala os hooks do Husky (roda sozinho no `npm install`)                                 |
 | `npm run format:check` | Só confere a formatação, sem alterar nada (falha se algum arquivo estiver fora do padrão) |
 
 ## Convenções
