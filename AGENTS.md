@@ -35,6 +35,9 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── .lintstagedrc.js   # Config do lint-staged (ESLint e Prettier nos arquivos staged)
 ├── .husky/
 │   └── pre-commit     # Hook do Git: roda o lint-staged antes de cada commit
+├── .github/
+│   └── workflows/
+│       └── linting.yml # CI: ESLint e Prettier em cada pull request
 ├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env*
 ├── skills-lock.json   # Skills instaladas no projeto (origem e commit)
 ├── .agents/skills/    # Skills do projeto (ver seção "Skills do projeto")
@@ -89,6 +92,13 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 - Os dois globs não se sobrepõem de propósito: a documentação do lint-staged avisa que globs sobrepostos com tarefas que editam arquivos causam _race condition_.
 - O que o ESLint e o Prettier corrigem sozinhos entra no commit. Erro de lint que o `--fix` não resolve, ou arquivo que o Prettier não consegue ler (erro de sintaxe), aborta o commit. Arquivos no `.prettierignore` continuam ignorados.
 - Pular o hook numa emergência: `git commit -n` (ou `--no-verify`). Para não instalar os hooks (CI, Docker), defina `HUSKY=0`.
+
+### CI (`.github/workflows/linting.yml`)
+
+- Roda em todo `pull_request`, com dois jobs em paralelo: **ESLint** (`npm run lint`) e **Prettier** (`npm run format:check`). Se qualquer um falhar, o check do PR fica vermelho.
+- Cada job faz `actions/checkout`, `actions/setup-node` (Node `lts/*`, cache do npm) e `npm ci`.
+- `HUSKY=0` evita instalar os hooks do Git no CI. `permissions: contents: read` limita o token ao mínimo, e o `concurrency` cancela a execução anterior quando chega um novo push no mesmo PR.
+- Ao atualizar as actions, usar a versão major mais recente de cada uma.
 
 ### `app/Confetti.js`
 
