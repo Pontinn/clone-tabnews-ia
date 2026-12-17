@@ -31,6 +31,8 @@ async function TotalContents() {
 }
 
 export default function Home() {
+  throw new Error("Erro proposital para testar o CI");
+
   return (
     <main className="page">
       <Confetti />
