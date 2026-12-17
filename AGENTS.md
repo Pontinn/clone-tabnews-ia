@@ -13,7 +13,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 - **JavaScript** (arquivos `.js`), sem TypeScript.
 - **CSS global** em `app/globals.css`.
 - **react-confetti** para animação de confete.
-- **ESLint** (flat config) com `eslint-config-next/core-web-vitals`, rodado pela CLI do ESLint.
+- **ESLint** (flat config) com `eslint-config-next/core-web-vitals`, e `@vitest/eslint-plugin` nos testes, rodado pela CLI do ESLint.
 - **Prettier** para formatação, com a configuração padrão (sem opções customizadas).
 - **Husky** + **lint-staged**: hook de pre-commit que roda o ESLint e o Prettier nos arquivos staged.
 - **Vitest** para testes automatizados, rodados contra o build de produção.
@@ -33,7 +33,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── .env.development   # Credenciais do banco local (versionado, só valores de desenvolvimento)
 ├── next.config.js     # Config do Next.js (experimental.inlineCss: CSS inline no <head>)
 ├── jsconfig.json      # Alias de import: @/ aponta para a raiz do projeto
-├── eslint.config.mjs  # Config do ESLint (flat config, regras do Next.js + eslint-config-prettier)
+├── eslint.config.mjs  # Config do ESLint (flat config, regras do Next.js e do Vitest + eslint-config-prettier)
 ├── vitest.config.mjs  # Config do Vitest (testes em tests/, setup global)
 ├── .prettierrc.json   # Config do Prettier (vazia: usa os padrões)
 ├── .prettierignore    # Arquivos que o Prettier não formata
@@ -101,7 +101,8 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 ### `eslint.config.mjs`
 
 - Segue a documentação oficial do Next.js: espalha o `eslint-config-next/core-web-vitals` (regras do Next, React e React Hooks, com as que afetam Core Web Vitals como erro) e repete os ignores padrão (`.next/**`, `out/**`, `build/**`, `next-env.d.ts`) com `globalIgnores`.
-- Inclui o `eslint-config-prettier/flat` logo depois das regras do Next, como recomenda a documentação do Next: desliga as regras de formatação do ESLint que conflitariam com o Prettier. O ESLint cuida da qualidade do código; o Prettier, da formatação.
+- Aplica a configuração `recommended` do `@vitest/eslint-plugin` (plugin oficial do Vitest) só em `tests/**/*.test.js`. Pega, por exemplo, teste sem `expect`, `test.only` esquecido e títulos repetidos. Se o padrão dos arquivos de teste mudar no `vitest.config.mjs`, mudar aqui também.
+- Inclui o `eslint-config-prettier/flat` depois das regras do Next e do Vitest, como recomenda a documentação do Next: desliga as regras de formatação do ESLint que conflitariam com o Prettier. O ESLint cuida da qualidade do código; o Prettier, da formatação.
 - Desde o Next.js 16 o `next lint` não existe mais: o lint roda direto pela CLI do ESLint (`npm run lint`).
 - O `eslint-config-next` deve ficar na mesma versão do `next`. Ao atualizar um, atualizar o outro.
 - Com ESLint 10, o npm mostra avisos `ERESOLVE overriding peer dependency` na instalação: alguns plugins incluídos ainda não declaram o ESLint 10 como peer. É esperado e está descrito na documentação do Next.
