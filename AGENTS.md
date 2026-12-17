@@ -17,6 +17,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 - **Prettier** para formatação, com a configuração padrão (sem opções customizadas).
 - **Husky** + **lint-staged**: hook de pre-commit que roda o ESLint e o Prettier nos arquivos staged.
 - **Vitest** para testes automatizados, rodados contra o build de produção.
+- **PostgreSQL** como banco de dados local, rodando no **Docker** (Docker Compose).
 - Gerenciador de pacotes: **npm**. O `package-lock.json` é a fonte da verdade das versões instaladas.
 
 ## Estrutura de arquivos
@@ -28,6 +29,8 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── README.md          # Apresentação do projeto e como rodar
 ├── package.json       # Dependências e scripts npm
 ├── package-lock.json  # Versões travadas das dependências
+├── compose.yaml       # Docker Compose: Postgres local de desenvolvimento
+├── .env.development   # Credenciais do banco local (versionado, só valores de desenvolvimento)
 ├── next.config.js     # Config do Next.js (experimental.inlineCss: CSS inline no <head>)
 ├── eslint.config.mjs  # Config do ESLint (flat config, regras do Next.js + eslint-config-prettier)
 ├── vitest.config.mjs  # Config do Vitest (testes em tests/, setup global)
@@ -40,8 +43,8 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── .github/
 │   └── workflows/
 │       ├── linting.yml # CI: ESLint e Prettier em cada pull request
-│       └── tests.yml   # CI: build e testes (npm test) em cada pull request
-├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env*
+│       └── tests.yml   # CI: banco, build e testes (npm test) em cada pull request
+├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env* (menos .env.development)
 ├── skills-lock.json   # Skills instaladas no projeto (origem e commit)
 ├── .agents/skills/    # Skills do projeto (ver seção "Skills do projeto")
 ├── .claude/skills/    # As mesmas skills, no caminho lido pelo Claude Code
@@ -115,6 +118,15 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 - Novos testes ficam em `tests/` com o nome `*.test.js`.
 - O build dos testes escreve na mesma `.next/` do `npm run build`: não rodar junto com um `npm run start`.
 
+### Banco de dados local (`compose.yaml`, `.env.development`)
+
+- O serviço `database` roda o Postgres com a versão exata na tag da imagem. A porta só é publicada em `127.0.0.1`.
+- As credenciais ficam no `.env.development`, lido pelo container (`env_file`) e carregado automaticamente pelo `next dev`. O `next build` e o `next start` não leem esse arquivo.
+- O `.env.development` é versionado: é a exceção (`!.env.development`) à regra `.env*` do `.gitignore`. Só pode ter valores do ambiente local, nunca segredos reais. Segredos vão em arquivos como o `.env.local`, que continuam ignorados.
+- A porta do host é fixa no `compose.yaml`: se mudar, ajustar também o `POSTGRES_PORT`.
+- Os dados ficam no volume `postgres-data`, montado em `/var/lib/postgresql` (caminho usado pela imagem a partir do Postgres 18, sem `/data`).
+- `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB` só valem na primeira inicialização, com o volume vazio. Mudar o arquivo depois não altera um banco que já existe.
+
 ### `app/Confetti.js`
 
 - Client Component (`"use client"`), porque usa `window` e desenha em `<canvas>`.
@@ -146,6 +158,14 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 | `npm run format`       | Formata todos os arquivos com o Prettier                                                  |
 | `npm run prepare`      | Instala os hooks do Husky (roda sozinho no `npm install`)                                 |
 | `npm run format:check` | Só confere a formatação, sem alterar nada (falha se algum arquivo estiver fora do padrão) |
+
+Banco de dados local (Docker Compose):
+
+| Comando                       | O que faz                                               |
+| ----------------------------- | ------------------------------------------------------- |
+| `docker compose up -d --wait` | Sobe o Postgres e espera ficar pronto                   |
+| `docker compose down`         | Desliga o Postgres e mantém os dados                    |
+| `docker compose down -v`      | Desliga o Postgres e **apaga todos os dados** do volume |
 
 ## Convenções
 
