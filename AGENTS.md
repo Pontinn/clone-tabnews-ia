@@ -16,6 +16,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 - **ESLint** (flat config) com `eslint-config-next/core-web-vitals`, rodado pela CLI do ESLint.
 - **Prettier** para formatação, com a configuração padrão (sem opções customizadas).
 - **Husky** + **lint-staged**: hook de pre-commit que roda o ESLint e o Prettier nos arquivos staged.
+- **Vitest** para testes automatizados, rodados contra o build de produção.
 - Gerenciador de pacotes: **npm**. O `package-lock.json` é a fonte da verdade das versões instaladas.
 
 ## Estrutura de arquivos
@@ -29,6 +30,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── package-lock.json  # Versões travadas das dependências
 ├── next.config.js     # Config do Next.js (experimental.inlineCss: CSS inline no <head>)
 ├── eslint.config.mjs  # Config do ESLint (flat config, regras do Next.js + eslint-config-prettier)
+├── vitest.config.mjs  # Config do Vitest (testes em tests/, setup global)
 ├── .prettierrc.json   # Config do Prettier (vazia: usa os padrões)
 ├── .prettierignore    # Arquivos que o Prettier não formata
 ├── .gitattributes     # Força fim de linha LF
@@ -37,11 +39,15 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 │   └── pre-commit     # Hook do Git: roda o lint-staged antes de cada commit
 ├── .github/
 │   └── workflows/
-│       └── linting.yml # CI: ESLint e Prettier em cada pull request
+│       ├── linting.yml # CI: ESLint e Prettier em cada pull request
+│       └── tests.yml   # CI: build e testes (npm test) em cada pull request
 ├── .gitignore         # Ignora node_modules/, .next/, out/, *.log, .env*
 ├── skills-lock.json   # Skills instaladas no projeto (origem e commit)
 ├── .agents/skills/    # Skills do projeto (ver seção "Skills do projeto")
 ├── .claude/skills/    # As mesmas skills, no caminho lido pelo Claude Code
+├── tests/
+│   ├── global-setup.js # Build, sobe o servidor e desliga no fim
+│   └── routes.test.js  # Testes HTTP das rotas (home 200, inexistente 404)
 └── app/
     ├── layout.js      # Layout raiz: <html lang="pt-BR">, metadata (title/description), importa globals.css
     ├── globals.css    # Estilos globais
@@ -93,12 +99,21 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 - O que o ESLint e o Prettier corrigem sozinhos entra no commit. Erro de lint que o `--fix` não resolve, ou arquivo que o Prettier não consegue ler (erro de sintaxe), aborta o commit. Arquivos no `.prettierignore` continuam ignorados.
 - Pular o hook numa emergência: `git commit -n` (ou `--no-verify`). Para não instalar os hooks (CI, Docker), defina `HUSKY=0`.
 
-### CI (`.github/workflows/linting.yml`)
+### CI (`.github/workflows/`)
 
-- Roda em todo `pull_request`, com dois jobs em paralelo: **ESLint** (`npm run lint`) e **Prettier** (`npm run format:check`). Se qualquer um falhar, o check do PR fica vermelho.
+- Os workflows rodam em todo `pull_request`, com os jobs em paralelo: **ESLint** (`npm run lint`) e **Prettier** (`npm run format:check`) no `linting.yml`, e **Vitest** (`npm test`, que já inclui o build) no `tests.yml`. Se qualquer um falhar, o check do PR fica vermelho.
 - Cada job faz `actions/checkout`, `actions/setup-node` (Node `lts/*`, cache do npm) e `npm ci`.
 - `HUSKY=0` evita instalar os hooks do Git no CI. `permissions: contents: read` limita o token ao mínimo, e o `concurrency` cancela a execução anterior quando chega um novo push no mesmo PR.
 - Ao atualizar as actions, usar a versão major mais recente de cada uma.
+
+### Testes (`vitest.config.mjs`, `tests/`)
+
+- `npm test` faz tudo: o `tests/global-setup.js` roda o `next build`, sobe o `next start` em uma porta livre, espera responder e, no fim, desliga o servidor (também quando um teste falha). Se o build falhar, o comando falha sem rodar os testes.
+- O setup passa o endereço do servidor aos testes com `provide`; os testes leem com `inject("baseUrl")`.
+- O Next é chamado direto pelo Node, sem `npm` nem shell no meio, para o `kill()` atingir o próprio servidor, inclusive no Windows.
+- `NODE_ENV=production` é definido para o build e o servidor, porque o Vitest usa `NODE_ENV=test`.
+- Novos testes ficam em `tests/` com o nome `*.test.js`.
+- O build dos testes escreve na mesma `.next/` do `npm run build`: não rodar junto com um `npm run start`.
 
 ### `app/Confetti.js`
 
@@ -126,6 +141,7 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 | `npm run dev`          | Servidor de desenvolvimento (porta 3000 por padrão)                                       |
 | `npm run build`        | Build de produção                                                                         |
 | `npm run start`        | Sobe o build de produção (porta 3000 por padrão; use `-- -p <porta>` para trocar)         |
+| `npm test`             | Faz o build, sobe o servidor, roda os testes com o Vitest e desliga o servidor            |
 | `npm run lint`         | Roda o ESLint em todo o projeto                                                           |
 | `npm run format`       | Formata todos os arquivos com o Prettier                                                  |
 | `npm run prepare`      | Instala os hooks do Husky (roda sozinho no `npm install`)                                 |
