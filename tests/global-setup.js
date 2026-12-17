@@ -17,6 +17,20 @@ function runNext(...args) {
   });
 }
 
+// Sobe o Postgres do compose.yaml e espera ficar pronto. Se já estiver no ar,
+// não faz nada. Continua ligado no fim, porque é o mesmo banco do npm run dev.
+async function startDatabase() {
+  const docker = spawn("docker", ["compose", "up", "-d", "--wait"], {
+    stdio: "inherit",
+  });
+  const [code] = await once(docker, "exit");
+  if (code !== 0) {
+    throw new Error(
+      `O banco não subiu (código ${code}). O Docker está aberto?`,
+    );
+  }
+}
+
 async function build() {
   const [code] = await once(runNext("build"), "exit");
   if (code !== 0) throw new Error(`next build falhou (código ${code})`);
@@ -56,6 +70,10 @@ async function waitUntilReady(server, url) {
 }
 
 export default async function setup(project) {
+  // O next start não lê o .env.development: o servidor e os testes herdam daqui.
+  process.loadEnvFile(".env.development");
+
+  await startDatabase();
   await build();
 
   const port = await getFreePort();

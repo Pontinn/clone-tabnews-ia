@@ -17,7 +17,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 - **Prettier** para formatação, com a configuração padrão (sem opções customizadas).
 - **Husky** + **lint-staged**: hook de pre-commit que roda o ESLint e o Prettier nos arquivos staged.
 - **Vitest** para testes automatizados, rodados contra o build de produção.
-- **PostgreSQL** como banco de dados local, rodando no **Docker** (Docker Compose).
+- **PostgreSQL** como banco de dados local, rodando no **Docker** (Docker Compose), acessado com o driver **pg**.
 - Gerenciador de pacotes: **npm**. O `package-lock.json` é a fonte da verdade das versões instaladas.
 
 ## Estrutura de arquivos
@@ -32,6 +32,7 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── compose.yaml       # Docker Compose: Postgres local de desenvolvimento
 ├── .env.development   # Credenciais do banco local (versionado, só valores de desenvolvimento)
 ├── next.config.js     # Config do Next.js (experimental.inlineCss: CSS inline no <head>)
+├── jsconfig.json      # Alias de import: @/ aponta para a raiz do projeto
 ├── eslint.config.mjs  # Config do ESLint (flat config, regras do Next.js + eslint-config-prettier)
 ├── vitest.config.mjs  # Config do Vitest (testes em tests/, setup global)
 ├── .prettierrc.json   # Config do Prettier (vazia: usa os padrões)
@@ -48,13 +49,19 @@ Este repositório é o **TabNews**: um lugar na internet para quem trabalha com 
 ├── skills-lock.json   # Skills instaladas no projeto (origem e commit)
 ├── .agents/skills/    # Skills do projeto (ver seção "Skills do projeto")
 ├── .claude/skills/    # As mesmas skills, no caminho lido pelo Claude Code
+├── infra/
+│   └── database.js    # Pool de conexões com o Postgres e a função query()
 ├── tests/
-│   ├── global-setup.js # Build, sobe o servidor e desliga no fim
-│   └── routes.test.js  # Testes HTTP das rotas (home 200, inexistente 404)
+│   ├── global-setup.js # Sobe o banco, faz o build, sobe o servidor e o desliga no fim
+│   ├── routes.test.js  # Testes E2E da home (200) e de endereço inexistente (404)
+│   └── api/v1/
+│       └── status.test.js # Testes E2E da rota /api/v1/status
 └── app/
     ├── layout.js      # Layout raiz: <html lang="pt-BR">, metadata (title/description), importa globals.css
     ├── globals.css    # Estilos globais
     ├── page.js        # Rota "/" (Server Component)
+    ├── api/v1/status/
+    │   └── route.js   # Rota GET /api/v1/status (data e hora, dados do banco)
     └── Confetti.js    # Client Component que renderiza o react-confetti em tela cheia
 ```
 
@@ -72,6 +79,20 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 - `export const dynamic = "force-dynamic"` faz a rota ser renderizada no servidor a cada requisição, para o total de conteúdos ser sempre o atual.
 - `getTotalContents()` consulta a API pública do TabNews com `cache: "no-store"` e timeout (`AbortSignal.timeout`). Se a API falhar ou estourar o tempo, retorna `null` e a página mostra "Indisponível" no lugar do número.
 - O número é renderizado pelo componente `TotalContents` dentro de um `<Suspense>`: o resto da página é enviado na hora (streaming) e o número chega quando a API responder. O fallback fica dentro do mesmo `.stats-number` para não causar layout shift.
+
+### `app/api/v1/status/route.js`
+
+- `GET /api/v1/status` responde 200 com:
+  - `updated_at`: data e hora atuais, em ISO 8601 (UTC).
+  - `dependencies.database.version`: versão do Postgres.
+  - `dependencies.database.max_connections`: máximo de conexões do servidor Postgres.
+  - `dependencies.database.opened_connections`: conexões abertas no banco da aplicação, incluindo a da própria rota.
+- Se o banco não responder, retorna 503 com uma mensagem genérica em `error`. O detalhe vai só para o log do servidor.
+
+### `infra/database.js`
+
+- Todo acesso da aplicação ao banco passa pela função `query(text, values)`. Valores externos vão sempre em `values` (`$1`, `$2`), nunca concatenados no SQL.
+- Usa um `Pool` do `pg`, configurado pelas variáveis `POSTGRES_*`, com timeout de conexão e de consulta.
 
 ### `next.config.js`
 
@@ -104,24 +125,26 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 
 ### CI (`.github/workflows/`)
 
-- Os workflows rodam em todo `pull_request`, com os jobs em paralelo: **ESLint** (`npm run lint`) e **Prettier** (`npm run format:check`) no `linting.yml`, e **Vitest** (`npm test`, que já inclui o build) no `tests.yml`. Se qualquer um falhar, o check do PR fica vermelho.
+- Os workflows rodam em todo `pull_request`, com os jobs em paralelo: **ESLint** (`npm run lint`) e **Prettier** (`npm run format:check`) no `linting.yml`, e **Vitest** (`npm test`, que já sobe o banco e faz o build) no `tests.yml`. Se qualquer um falhar, o check do PR fica vermelho.
 - Cada job faz `actions/checkout`, `actions/setup-node` (Node `lts/*`, cache do npm) e `npm ci`.
 - `HUSKY=0` evita instalar os hooks do Git no CI. `permissions: contents: read` limita o token ao mínimo, e o `concurrency` cancela a execução anterior quando chega um novo push no mesmo PR.
 - Ao atualizar as actions, usar a versão major mais recente de cada uma.
 
 ### Testes (`vitest.config.mjs`, `tests/`)
 
-- `npm test` faz tudo: o `tests/global-setup.js` roda o `next build`, sobe o `next start` em uma porta livre, espera responder e, no fim, desliga o servidor (também quando um teste falha). Se o build falhar, o comando falha sem rodar os testes.
+- **Regra: toda rota (página ou API) precisa de pelo menos um teste E2E**, criado na mesma alteração que cria a rota. O teste faz requisições HTTP ao servidor de verdade e, se a rota usa o banco, ao Postgres de verdade. Não usar mocks do servidor nem do banco, nem importar o handler da rota direto no teste.
+- `npm test` faz tudo: o `tests/global-setup.js` sobe o Postgres com o Docker Compose (o Docker precisa estar aberto), roda o `next build`, sobe o `next start` em uma porta livre, espera responder e, no fim, desliga o servidor (também quando um teste falha). Se o build falhar, o comando falha sem rodar os testes.
 - O setup passa o endereço do servidor aos testes com `provide`; os testes leem com `inject("baseUrl")`.
 - O Next é chamado direto pelo Node, sem `npm` nem shell no meio, para o `kill()` atingir o próprio servidor, inclusive no Windows.
 - `NODE_ENV=production` é definido para o build e o servidor, porque o Vitest usa `NODE_ENV=test`.
-- Novos testes ficam em `tests/` com o nome `*.test.js`.
+- O setup carrega o `.env.development`, e o servidor e os testes herdam as credenciais. O banco é o mesmo do desenvolvimento e continua ligado no fim.
+- Novos testes ficam em `tests/` com o nome `*.test.js`. Os de API seguem o caminho da rota (`tests/api/v1/status.test.js` testa `/api/v1/status`).
 - O build dos testes escreve na mesma `.next/` do `npm run build`: não rodar junto com um `npm run start`.
 
 ### Banco de dados local (`compose.yaml`, `.env.development`)
 
 - O serviço `database` roda o Postgres com a versão exata na tag da imagem. A porta só é publicada em `127.0.0.1`.
-- As credenciais ficam no `.env.development`, lido pelo container (`env_file`) e carregado automaticamente pelo `next dev`. O `next build` e o `next start` não leem esse arquivo.
+- As credenciais ficam no `.env.development`, lido pelo container (`env_file`) e carregado automaticamente pelo `next dev`. O `next build` e o `next start` não leem esse arquivo: para usar o banco com o `npm run start`, defina as variáveis `POSTGRES_*` no ambiente.
 - O `.env.development` é versionado: é a exceção (`!.env.development`) à regra `.env*` do `.gitignore`. Só pode ter valores do ambiente local, nunca segredos reais. Segredos vão em arquivos como o `.env.local`, que continuam ignorados.
 - A porta do host é fixa no `compose.yaml`: se mudar, ajustar também o `POSTGRES_PORT`.
 - Os dados ficam no volume `postgres-data`, montado em `/var/lib/postgresql` (caminho usado pela imagem a partir do Postgres 18, sem `/data`).
@@ -153,7 +176,7 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 | `npm run dev`          | Servidor de desenvolvimento (porta 3000 por padrão)                                       |
 | `npm run build`        | Build de produção                                                                         |
 | `npm run start`        | Sobe o build de produção (porta 3000 por padrão; use `-- -p <porta>` para trocar)         |
-| `npm test`             | Faz o build, sobe o servidor, roda os testes com o Vitest e desliga o servidor            |
+| `npm test`             | Sobe o banco, faz o build, sobe o servidor, roda os testes e desliga o servidor           |
 | `npm run lint`         | Roda o ESLint em todo o projeto                                                           |
 | `npm run format`       | Formata todos os arquivos com o Prettier                                                  |
 | `npm run prepare`      | Instala os hooks do Husky (roda sozinho no `npm install`)                                 |
@@ -169,9 +192,20 @@ Banco de dados local (Docker Compose):
 
 ## Convenções
 
+- **Testes:** toda rota precisa de um teste E2E, que acessa o servidor e o banco de verdade (ver "Testes").
 - **Server x Client:** componentes são Server Components por padrão. `"use client"` só onde o código precisa do navegador (`window`, eventos, canvas, estado de interação).
 - **Dados que precisam estar sempre atualizados:** buscar no servidor com `cache: "no-store"` e marcar a rota como dinâmica.
 - **Falhas de API externa:** tratar o erro e mostrar um fallback, sem derrubar a página.
 - **Idioma:** todo texto visível ao usuário é em português do Brasil.
 - **Escrita:** não usar travessão (em dash) em código, textos, comentários ou documentação. Usar ponto, vírgula, dois-pontos, parênteses ou hífen simples.
 - **Este arquivo:** ao mudar estrutura, comportamento, convenções ou comandos, atualizar o `AGENTS.md` na mesma alteração. Não registrar aqui informações temporárias (versões exatas, números vindos da API, datas, tarefas em andamento, estado provisório do projeto).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
