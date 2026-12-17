@@ -13,7 +13,9 @@ function runNext(...args) {
   return spawn(process.execPath, [NEXT_BIN, ...args], {
     stdio: "inherit",
     // O Vitest define NODE_ENV=test, que não vale para build e start.
-    env: { ...process.env, NODE_ENV: "production" },
+    // DATABASE_URL vazia: os testes usam sempre o banco local, mesmo que exista
+    // uma no ambiente ou em um .env.local (o Next não sobrescreve a vazia).
+    env: { ...process.env, NODE_ENV: "production", DATABASE_URL: "" },
   });
 }
 

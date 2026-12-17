@@ -92,7 +92,10 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 ### `infra/database.js`
 
 - Todo acesso da aplicação ao banco passa pela função `query(text, values)`. Valores externos vão sempre em `values` (`$1`, `$2`), nunca concatenados no SQL.
-- Usa um `Pool` do `pg`, configurado pelas variáveis `POSTGRES_*`, com timeout de conexão e de consulta.
+- Usa um `Pool` do `pg`, com timeout de conexão e de consulta. A conexão vem de:
+  1. `DATABASE_URL`, se existir (bancos hospedados, como o Neon no Preview da Vercel). Exige SSL com certificado verificado; um `sslmode` na própria URL tem prioridade (`sslmode=disable` desliga o SSL).
+  2. Variáveis `POSTGRES_*`, sem SSL (Postgres local).
+- A `DATABASE_URL` contém senha: fica só no painel da hospedagem ou em um `.env.local`, nunca no `.env.development`.
 
 ### `next.config.js`
 
@@ -138,14 +141,14 @@ Antes de começar uma tarefa, verifique se alguma skill em `.agents/skills/` (ou
 - O setup passa o endereço do servidor aos testes com `provide`; os testes leem com `inject("baseUrl")`.
 - O Next é chamado direto pelo Node, sem `npm` nem shell no meio, para o `kill()` atingir o próprio servidor, inclusive no Windows.
 - `NODE_ENV=production` é definido para o build e o servidor, porque o Vitest usa `NODE_ENV=test`.
-- O setup carrega o `.env.development`, e o servidor e os testes herdam as credenciais. O banco é o mesmo do desenvolvimento e continua ligado no fim.
+- O setup carrega o `.env.development`, e o servidor e os testes herdam as credenciais. O banco é o mesmo do desenvolvimento e continua ligado no fim. A `DATABASE_URL` é esvaziada para o servidor dos testes, que assim nunca usa um banco remoto.
 - Novos testes ficam em `tests/` com o nome `*.test.js`. Os de API seguem o caminho da rota (`tests/api/v1/status.test.js` testa `/api/v1/status`).
 - O build dos testes escreve na mesma `.next/` do `npm run build`: não rodar junto com um `npm run start`.
 
 ### Banco de dados local (`compose.yaml`, `.env.development`)
 
 - O serviço `database` roda o Postgres com a versão exata na tag da imagem. A porta só é publicada em `127.0.0.1`.
-- As credenciais ficam no `.env.development`, lido pelo container (`env_file`) e carregado automaticamente pelo `next dev`. O `next build` e o `next start` não leem esse arquivo: para usar o banco com o `npm run start`, defina as variáveis `POSTGRES_*` no ambiente.
+- As credenciais ficam no `.env.development`, lido pelo container (`env_file`) e carregado automaticamente pelo `next dev`. O `next build` e o `next start` não leem esse arquivo: para usar o banco com o `npm run start`, defina a `DATABASE_URL` ou as variáveis `POSTGRES_*` no ambiente.
 - O `.env.development` é versionado: é a exceção (`!.env.development`) à regra `.env*` do `.gitignore`. Só pode ter valores do ambiente local, nunca segredos reais. Segredos vão em arquivos como o `.env.local`, que continuam ignorados.
 - A porta do host é fixa no `compose.yaml`: se mudar, ajustar também o `POSTGRES_PORT`.
 - Os dados ficam no volume `postgres-data`, montado em `/var/lib/postgresql` (caminho usado pela imagem a partir do Postgres 18, sem `/data`).
