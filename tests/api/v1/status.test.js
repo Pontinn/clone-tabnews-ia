@@ -61,3 +61,7 @@ test("GET /api/v1/status conta as conexões abertas no banco", async () => {
   // "No mínimo" porque outro processo, como o npm run dev, pode usar o banco.
   expect(after).toBeGreaterThanOrEqual(before + 3);
 });
+
+test("GET /api/v1/status responde à requisição", async () => {
+  await fetch(statusUrl);
+});
