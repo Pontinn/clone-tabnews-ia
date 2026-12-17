@@ -29,5 +29,5 @@ jobs:
 
       - run: npm ci
 
-      # Faz o build, sobe o servidor, roda os testes e desliga o servidor.
+      # Sobe o Postgres (Docker), faz o build, sobe o servidor, roda os testes e desliga o servidor.
       - run: npm test

@@ -13,8 +13,24 @@ function runNext(...args) {
   return spawn(process.execPath, [NEXT_BIN, ...args], {
     stdio: "inherit",
     // O Vitest define NODE_ENV=test, que não vale para build e start.
-    env: { ...process.env, NODE_ENV: "production" },
+    // DATABASE_URL vazia: os testes usam sempre o banco local, mesmo que exista
+    // uma no ambiente ou em um .env.local (o Next não sobrescreve a vazia).
+    env: { ...process.env, NODE_ENV: "production", DATABASE_URL: "" },
   });
+}
+
+// Sobe o Postgres do compose.yaml e espera ficar pronto. Se já estiver no ar,
+// não faz nada. Continua ligado no fim, porque é o mesmo banco do npm run dev.
+async function startDatabase() {
+  const docker = spawn("docker", ["compose", "up", "-d", "--wait"], {
+    stdio: "inherit",
+  });
+  const [code] = await once(docker, "exit");
+  if (code !== 0) {
+    throw new Error(
+      `O banco não subiu (código ${code}). O Docker está aberto?`,
+    );
+  }
 }
 
 async function build() {
@@ -56,6 +72,10 @@ async function waitUntilReady(server, url) {
 }
 
 export default async function setup(project) {
+  // O next start não lê o .env.development: o servidor e os testes herdam daqui.
+  process.loadEnvFile(".env.development");
+
+  await startDatabase();
   await build();
 
   const port = await getFreePort();

@@ -1,0 +1,27 @@
+# Banco de dados local de desenvolvimento.
+name: tabnews
+
+services:
+  database:
+    image: postgres:19.0
+    env_file:
+      - .env.development
+    ports:
+      # Só aceita conexões da própria máquina.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # A partir do Postgres 18, o volume fica em /var/lib/postgresql (sem /data).
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # -h 127.0.0.1: o servidor temporário da inicialização só atende via socket.
+      test:
+        [
+          "CMD-SHELL",
+          'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
